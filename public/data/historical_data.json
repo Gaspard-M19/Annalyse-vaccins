@@ -1,0 +1,784 @@
+{
+  "13": {
+    "2023": [
+      {
+        "week": "W40",
+        "livraisons": 15000,
+        "actes": 3500,
+        "stock": 11500,
+        "flu_activity": 70.0
+      },
+      {
+        "week": "W41",
+        "livraisons": 10000,
+        "actes": 3300,
+        "stock": 18200,
+        "flu_activity": 85.0
+      },
+      {
+        "week": "W42",
+        "livraisons": 8000,
+        "actes": 2000,
+        "stock": 24200,
+        "flu_activity": 100.0
+      },
+      {
+        "week": "W43",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W44",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W45",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W46",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W47",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W48",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W49",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W50",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W51",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W52",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      }
+    ],
+    "2024": [
+      {
+        "week": "W00",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W01",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W02",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W03",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W04",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W05",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W06",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W07",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W08",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W09",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W10",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W11",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W12",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W13",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W14",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W15",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W16",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W17",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W18",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W19",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W20",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W21",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W22",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W23",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W24",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W25",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W26",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W27",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W28",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W29",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W30",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W31",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W32",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W33",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W34",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W35",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W36",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W37",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W38",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W39",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 24200,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W40",
+        "livraisons": 16000,
+        "actes": 2400,
+        "stock": 37800,
+        "flu_activity": 75.0
+      },
+      {
+        "week": "W41",
+        "livraisons": 9000,
+        "actes": 1600,
+        "stock": 45200,
+        "flu_activity": 90.0
+      }
+    ]
+  },
+  "75": {
+    "2023": [
+      {
+        "week": "W40",
+        "livraisons": 20000,
+        "actes": 5200,
+        "stock": 14800,
+        "flu_activity": 80.0
+      },
+      {
+        "week": "W41",
+        "livraisons": 15000,
+        "actes": 4700,
+        "stock": 25100,
+        "flu_activity": 95.0
+      },
+      {
+        "week": "W42",
+        "livraisons": 10000,
+        "actes": 3000,
+        "stock": 32100,
+        "flu_activity": 110.0
+      },
+      {
+        "week": "W43",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W44",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W45",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W46",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W47",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W48",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W49",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W50",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W51",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W52",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      }
+    ],
+    "2024": [
+      {
+        "week": "W00",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W01",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W02",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W03",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W04",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W05",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W06",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W07",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W08",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W09",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W10",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W11",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W12",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W13",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W14",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W15",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W16",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W17",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W18",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W19",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W20",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W21",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W22",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W23",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W24",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W25",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W26",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W27",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W28",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W29",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W30",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W31",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W32",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W33",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W34",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W35",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W36",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W37",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W38",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W39",
+        "livraisons": 0,
+        "actes": 0,
+        "stock": 32100,
+        "flu_activity": 0.0
+      },
+      {
+        "week": "W40",
+        "livraisons": 22000,
+        "actes": 3500,
+        "stock": 50600,
+        "flu_activity": 85.0
+      },
+      {
+        "week": "W41",
+        "livraisons": 14000,
+        "actes": 2300,
+        "stock": 62300,
+        "flu_activity": 100.0
+      }
+    ]
+  }
+}
