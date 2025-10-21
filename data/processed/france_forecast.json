@@ -1,0 +1,32 @@
+{
+  "issue_date": "2025-10-21",
+  "horizon_weeks": 4,
+  "predictions": [
+    {
+      "week_ahead": 1,
+      "week_start": "2023-07-17",
+      "forecast_weekly_vaccinations": 3018.0
+    },
+    {
+      "week_ahead": 2,
+      "week_start": "2023-07-24",
+      "forecast_weekly_vaccinations": 3018.0
+    },
+    {
+      "week_ahead": 3,
+      "week_start": "2023-07-31",
+      "forecast_weekly_vaccinations": 3018.0
+    },
+    {
+      "week_ahead": 4,
+      "week_start": "2023-08-07",
+      "forecast_weekly_vaccinations": 3018.0
+    }
+  ],
+  "model_metadata": {
+    "r2_score": 0.533637183845842,
+    "coef": -4925.043418803415,
+    "intercept": 94247.735042735,
+    "training_weeks": 26
+  }
+}

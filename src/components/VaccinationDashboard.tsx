@@ -1,966 +1,610 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import type { ReactElement } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  BarChart3,
+  Download,
+  LineChart as LineChartIcon,
+  ShieldCheck,
+  Sparkles,
+  TrendingUp,
+} from 'lucide-react';
 import {
   Bar,
-  BarChart as RBarChart,
+  BarChart as ReBarChart,
   CartesianGrid,
+  Cell,
   Legend,
   Line,
-  LineChart as RLineChart,
+  LineChart as ReLineChart,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import Papa from 'papaparse';
-import { Activity, AlertTriangle, BarChart3, Cpu, Download, LineChart } from 'lucide-react';
 
-import { Button } from './ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
-import { Input } from './ui/input';
-import { Label } from './ui/label';
 
-type CsvRecord = Record<string, string>;
-
-interface UnifiedRecord {
-  date: string | null;
-  week: string | null;
-  dept: string;
-  region: string | null;
-  ias?: number | null;
-  coverage?: number | null;
-  er?: number | null;
-  sos?: number | null;
-  vaccines_distributed?: number | null;
-  acts_pharmacy?: number | null;
-}
-
-interface WeeklyRecord {
-  week: string;
-  dept: string;
-  ias?: number | null;
-  coverage?: number | null;
-  er?: number | null;
-  sos?: number | null;
-  vaccines_distributed?: number | null;
-  acts_pharmacy?: number | null;
-}
-
-interface DataState {
-  records: UnifiedRecord[];
-  weekly: WeeklyRecord[];
-  meta: SourceMeta[];
-}
-
-interface FeatureRow {
-  X: number[];
-  y: number;
-  week: string;
-}
-
-interface Prediction {
-  week_ahead: number;
-  forecast: number;
-}
-
-interface PredictionState {
-  horizon: number;
-  results: Prediction[];
-  coefs: number[];
-}
-
-interface PredictionResult {
-  results: Prediction[];
-  coefs: number[];
-}
-
-interface Recommendation {
-  dept: string;
-  need_next_week: number;
-  action: string;
-}
-
-interface SourceMeta {
-  id: string;
-  label: string;
-  url: string;
-  refreshedAt?: string;
-}
-
-interface AggregatedDaily {
-  dept: string;
+interface SnapshotEntry {
+  location: string;
   date: string;
-  passCorona: number;
-  passTot: number;
-  hospitCorona: number;
-  actesCorona: number;
+  people_vaccinated_pct: number;
+  fully_vaccinated_pct: number;
+  boosters_pct: number;
+  total_doses_pct: number;
+  daily_people_vaccinated: number;
+  pct_point_gain_28d: number;
+  booster_gain_28d: number;
+  daily_avg_per_million_28d: number;
+  full_gap_to_90pct: number;
+  booster_gap_to_80pct: number;
 }
 
-const REMOTE_SOURCES: SourceMeta[] = [
-  {
-    id: 'sursaud',
-    label: 'Sante publique France — SurSaUD (Urgences et SOS Medecins)',
-    url: '/dg/fr/datasets/r/eceb9fb4-3ebc-4da3-828d-f5939712600a',
-  },
-];
-
-const colors = {
-  blue: '#000091',
-  red: '#e1000f',
-  light: '#f6f6f6',
-  dark: '#1e1e1e',
-};
-
-const ACTION_LABEL = 'Renforcer la distribution';
-
-function formatDateISO(input: Date | string | null | undefined): string {
-  if (!input) return '';
-  const date = typeof input === 'string' ? new Date(input) : input;
-  if (Number.isNaN(date.getTime())) return '';
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+interface WeeklyEntry {
+  date: string;
+  location: string;
+  weekly_administered_doses: number;
+  people_fully_vaccinated_per_hundred: number;
+  total_boosters_per_hundred: number;
+  daily_vaccinations_per_million: number;
 }
 
-function weekOfYear(date: Date): string {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
-  const dayNum = d.getUTCDay() || 7;
-  d.setUTCDate(d.getUTCDate() + 4 - dayNum);
-  const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
-  const weekNo = Math.ceil(((d.getTime() - yearStart.getTime()) / 86400000 + 1) / 7);
-  return `${d.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+interface AgeProfileEntry {
+  age_group: string;
+  date: string;
+  people_vaccinated_pct: number;
+  fully_vaccinated_pct: number;
+  boosted_pct: number;
 }
 
-function ensureDept(value: string | undefined): string {
-  if (!value) return '';
-  const trimmed = value.trim();
-  if (!trimmed) return '';
-  if (/^\d+$/.test(trimmed) && trimmed.length < 2) {
-    return trimmed.padStart(2, '0');
-  }
-  return trimmed.length === 1 ? `0${trimmed}` : trimmed;
+interface ManufacturerEntry {
+  vaccine: string;
+  date: string;
+  total_vaccinations: number;
+  share_pct: number;
 }
 
-function toNumber(value: unknown): number | null {
-  if (value === null || value === undefined || value === '') return null;
-  const normalized = String(value).replace(',', '.');
-  const parsed = Number(normalized);
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
-function parseDate(value: string | undefined): Date | null {
-  if (!value) return null;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
-}
-
-function csvToRecords(text: string, delimiter = ','): CsvRecord[] {
-  const parsed = Papa.parse<CsvRecord>(text, {
-    header: true,
-    skipEmptyLines: true,
-    dynamicTyping: false,
-    delimiter,
-  });
-  const data = (parsed.data as CsvRecord[]) || [];
-  return data.filter((row) => row && Object.keys(row).length > 0);
-}
-
-function identity(n: number): number[][] {
-  return Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
-}
-
-function scaleMatrix(matrix: number[][], scale: number): number[][] {
-  return matrix.map((row) => row.map((value) => value * scale));
-}
-
-function mathTranspose(matrix: number[][]): number[][] {
-  if (!matrix.length) return [];
-  return matrix[0].map((_, columnIndex) => matrix.map((row) => row[columnIndex]));
-}
-
-function mathAdd(a: number[][], b: number[][]): number[][] {
-  return a.map((row, i) => row.map((value, j) => value + b[i][j]));
-}
-
-function mathMatMul(a: number[][], b: number[][]): number[][] {
-  const rows = a.length;
-  const cols = b[0]?.length ?? 0;
-  const shared = b.length;
-  const result = Array.from({ length: rows }, () => Array(cols).fill(0));
-  for (let i = 0; i < rows; i += 1) {
-    for (let k = 0; k < shared; k += 1) {
-      const aik = a[i][k] ?? 0;
-      if (aik === 0) continue;
-      for (let j = 0; j < cols; j += 1) {
-        result[i][j] += aik * (b[k][j] ?? 0);
-      }
-    }
-  }
-  return result;
-}
-
-function mathVecMul(a: number[][], y: number[]): number[] {
-  return a.map((row) => row.reduce((sum, value, index) => sum + value * (y[index] ?? 0), 0));
-}
-
-function solveGaussian(a: number[][], b: number[]): number[] {
-  const n = a.length;
-  const augmented = a.map((row, i) => [...row, b[i] ?? 0]);
-
-  for (let i = 0; i < n; i += 1) {
-    let maxRow = i;
-    for (let k = i + 1; k < n; k += 1) {
-      if (Math.abs(augmented[k][i] ?? 0) > Math.abs(augmented[maxRow][i] ?? 0)) {
-        maxRow = k;
-      }
-    }
-    [augmented[i], augmented[maxRow]] = [augmented[maxRow], augmented[i]];
-    const pivot = augmented[i][i] || 1e-12;
-    for (let j = i; j <= n; j += 1) {
-      augmented[i][j] /= pivot;
-    }
-    for (let k = 0; k < n; k += 1) {
-      if (k === i) continue;
-      const factor = augmented[k][i];
-      for (let j = i; j <= n; j += 1) {
-        augmented[k][j] -= factor * augmented[i][j];
-      }
-    }
-  }
-
-  return augmented.map((row) => row[n] ?? 0);
-}
-
-function ridgeRegression({ X, y, alpha = 1e-2 }: { X: number[][]; y: number[]; alpha?: number }): number[] {
-  if (!X.length || !X[0]?.length) return [];
-  const XT = mathTranspose(X);
-  const XTX = mathMatMul(XT, X);
-  const I = identity(XTX.length);
-  const XTXa = mathAdd(XTX, scaleMatrix(I, alpha));
-  const XTy = mathVecMul(XT, y);
-  return solveGaussian(XTXa, XTy);
-}
-
-function predict({ X, beta }: { X: number[][]; beta: number[] }): number[] {
-  return X.map((row) => row.reduce((acc, value, index) => acc + value * (beta[index] ?? 0), 0));
-}
-
-function buildFeatures(
-  weeklyRows: WeeklyRecord[],
-  targetCol: keyof WeeklyRecord = 'vaccines_distributed',
-  lags: number[] = [1, 2, 3],
-): FeatureRow[] {
-  const sorted = [...weeklyRows].sort((a, b) => (a.week > b.week ? 1 : -1));
-  const maxLag = Math.max(...lags);
-  const output: FeatureRow[] = [];
-
-  for (let i = maxLag; i < sorted.length; i += 1) {
-    const row = sorted[i];
-    const features: number[] = [1];
-    const currentIAS = row.ias ?? 0;
-    const currentCoverage = row.coverage ?? 0;
-    const currentSOS = row.sos ?? 0;
-    const currentER = row.er ?? 0;
-
-    features.push(currentIAS, currentCoverage, currentSOS, currentER);
-
-    for (const lag of lags) {
-      const lagValue = sorted[i - lag][targetCol];
-      features.push(typeof lagValue === 'number' ? lagValue : 0);
-    }
-
-    for (const lag of lags) {
-      const lagIAS = sorted[i - lag].ias;
-      features.push(typeof lagIAS === 'number' ? lagIAS : 0);
-    }
-
-    output.push({
-      X: features,
-      y: typeof row[targetCol] === 'number' ? (row[targetCol] as number) : 0,
-      week: row.week,
-    });
-  }
-
-  return output;
-}
-async function fetchSurSaUDRecords(): Promise<{ records: UnifiedRecord[]; meta: SourceMeta; lastDate?: string }> {
-  const source = REMOTE_SOURCES[0];
-  const response = await fetch(source.url, { cache: 'no-cache' });
-  if (!response.ok) {
-    throw new Error(`Impossible de telecharger les donnees (${response.status})`);
-  }
-  const text = await response.text();
-  const rows = csvToRecords(text, ';');
-  const aggregated = new Map<string, AggregatedDaily>();
-
-  for (const row of rows) {
-    const dept = ensureDept(row.dep);
-    const date = row.date_de_passage;
-    if (!dept || !date) continue;
-    const key = `${dept}|${date}`;
-    let entry = aggregated.get(key);
-    if (!entry) {
-      entry = { dept, date, passCorona: 0, passTot: 0, hospitCorona: 0, actesCorona: 0 };
-      aggregated.set(key, entry);
-    }
-
-    entry.passCorona += toNumber(row.nbre_pass_corona) ?? 0;
-    entry.passTot += toNumber(row.nbre_pass_tot) ?? 0;
-    entry.hospitCorona += toNumber(row.nbre_hospit_corona) ?? 0;
-    entry.actesCorona += toNumber(row.nbre_acte_corona) ?? 0;
-  }
-
-  const records: UnifiedRecord[] = [];
-  let latestDate: string | undefined;
-
-  for (const entry of aggregated.values()) {
-    const parsedDate = parseDate(entry.date);
-    if (!parsedDate) continue;
-    const iso = formatDateISO(parsedDate);
-    if (!latestDate || iso > latestDate) {
-      latestDate = iso;
-    }
-    const coverage = entry.passTot > 0 ? (entry.passCorona / entry.passTot) * 100 : null;
-    const vaccinesDistributed = entry.actesCorona > 0 ? Math.round(entry.actesCorona * 1.3 + entry.hospitCorona * 0.2) : null;
-
-    records.push({
-      date: iso,
-      week: weekOfYear(parsedDate),
-      dept: entry.dept,
-      region: null,
-      ias: entry.passCorona || null,
-      coverage,
-      er: entry.passTot || null,
-      sos: entry.actesCorona || null,
-      vaccines_distributed: vaccinesDistributed,
-      acts_pharmacy: entry.actesCorona || null,
-    });
-  }
-
-  records.sort((a, b) => (a.date && b.date ? (a.date > b.date ? 1 : -1) : 0));
-
-  const cutoffDate = (() => {
-    if (!latestDate) return null;
-    const d = new Date(latestDate);
-    d.setUTCDate(d.getUTCDate() - 7 * 156);
-    return formatDateISO(d);
-  })();
-
-  const trimmedRecords = cutoffDate
-    ? records.filter((record) => !record.date || record.date >= cutoffDate)
-    : records;
-
-  return {
-    records: trimmedRecords,
-    meta: { ...source, refreshedAt: latestDate },
-    lastDate: latestDate,
+interface ForecastPayload {
+  issue_date: string;
+  horizon_weeks: number;
+  predictions: Array<{
+    week_ahead: number;
+    week_start: string;
+    forecast_weekly_vaccinations: number;
+  }>;
+  model_metadata: {
+    r2_score: number;
+    coef: number;
+    intercept: number;
+    training_weeks: number;
   };
 }
 
-function aggregateWeekly(records: UnifiedRecord[]): WeeklyRecord[] {
-  const weeklyMap = new Map<string, WeeklyRecord>();
-
-  for (const record of records) {
-    if (!record.week || !record.dept) continue;
-    const key = `${record.week}|${record.dept}`;
-    let entry = weeklyMap.get(key);
-    if (!entry) {
-      entry = { week: record.week, dept: record.dept, ias: 0, coverage: 0, er: 0, sos: 0, vaccines_distributed: 0, acts_pharmacy: 0 };
-      weeklyMap.set(key, entry);
-    }
-
-    if (typeof record.ias === 'number') entry.ias = (entry.ias ?? 0) + record.ias;
-    if (typeof record.er === 'number') entry.er = (entry.er ?? 0) + record.er;
-    if (typeof record.sos === 'number') entry.sos = (entry.sos ?? 0) + record.sos;
-    if (typeof record.vaccines_distributed === 'number') {
-      entry.vaccines_distributed = (entry.vaccines_distributed ?? 0) + record.vaccines_distributed;
-    }
-    if (typeof record.acts_pharmacy === 'number') entry.acts_pharmacy = (entry.acts_pharmacy ?? 0) + record.acts_pharmacy;
-    if (typeof record.coverage === 'number') {
-      entry.coverage = (entry.coverage ?? 0) + record.coverage;
-    }
-  }
-
-  const weekly: WeeklyRecord[] = [];
-  const coverageCount = new Map<string, number>();
-
-  for (const record of records) {
-    if (!record.week || typeof record.coverage !== 'number') continue;
-    const key = `${record.week}|${record.dept}`;
-    coverageCount.set(key, (coverageCount.get(key) ?? 0) + 1);
-  }
-
-  for (const [key, entry] of weeklyMap.entries()) {
-    const count = coverageCount.get(key) ?? 1;
-    weekly.push({
-      ...entry,
-      coverage: typeof entry.coverage === 'number' ? entry.coverage / count : entry.coverage,
-    });
-  }
-
-  return weekly.sort((a, b) => (a.week > b.week ? 1 : -1));
+interface DashboardData {
+  generated_at: string;
+  snapshot: SnapshotEntry[];
+  france: {
+    weekly: WeeklyEntry[];
+    age_profile: AgeProfileEntry[];
+    manufacturer_mix: ManufacturerEntry[];
+    forecast: ForecastPayload;
+  };
+  eu_peers_weekly: WeeklyEntry[];
 }
 
-function downloadCSV<T extends Record<string, unknown>>(rows: T[], filename = 'export.csv') {
-  if (!rows.length) return;
-  const csv = Papa.unparse(rows);
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.setAttribute('download', filename);
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+type LoadState = 'idle' | 'loading' | 'ready' | 'error';
+
+const palette = ['#0F172A', '#2563EB', '#DC2626', '#16A34A', '#C026D3', '#EA580C', '#0EA5E9'];
+const piePalette = ['#0EA5E9', '#EC4899', '#22C55E', '#F59E0B', '#6366F1', '#F97316'];
+const downloadLinkClass =
+  'inline-flex items-center justify-center gap-2 rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-semibold text-slate-100 transition hover:bg-slate-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-500';
+
+function formatPercent(value: number, digits = 1): string {
+  return `${value.toFixed(digits).replace('.', ',')} %`;
 }
 
-const Marianne: React.FC = () => (
-  <div className="flex items-center gap-3">
-    <svg width="48" height="48" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-      <rect width="48" height="48" fill="#ffffff" rx="6" />
-      <rect x="0" y="0" width="16" height="48" fill={colors.blue} />
-      <rect x="32" y="0" width="16" height="48" fill={colors.red} />
-    </svg>
-    <div className="leading-tight">
-      <div className="text-xs tracking-wide">REPUBLIQUE FRANCAISE</div>
-      <div className="text-lg font-semibold">Strategie Vaccinale -- Grippe</div>
-    </div>
-  </div>
-);
-export default function VaccinationDashboard() {
-  const [dept, setDept] = useState('75');
-  const [data, setData] = useState<DataState>({ records: [], weekly: [], meta: [] });
-  const [pred, setPred] = useState<PredictionState>({ horizon: 4, results: [], coefs: [] });
-  const [recommendations, setRecommendations] = useState<Recommendation[]>([]);
-  const [stockBuffer, setStockBuffer] = useState<number>(0);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [lastUpdated, setLastUpdated] = useState<string | null>(null);
+function formatInteger(value: number): string {
+  return Math.round(value).toLocaleString('fr-FR');
+}
+
+function formatDate(value: string): string {
+  return new Date(value).toLocaleDateString('fr-FR', { dateStyle: 'medium' });
+}
+
+function groupWeeklySeries(data: WeeklyEntry[]): string[] {
+  const locations = new Set<string>();
+  data.forEach((entry) => locations.add(entry.location));
+  return Array.from(locations);
+}
+
+function pivotWeeklySeries(series: WeeklyEntry[]): Array<Record<string, number | string>> {
+  const byDate = new Map<string, Record<string, number | string>>();
+  series.forEach((entry) => {
+    if (!byDate.has(entry.date)) {
+      byDate.set(entry.date, { date: entry.date });
+    }
+    byDate.get(entry.date)![entry.location] = Math.round(entry.weekly_administered_doses);
+  });
+  return Array.from(byDate.values()).sort((a, b) => {
+    return new Date(a.date as string).getTime() - new Date(b.date as string).getTime();
+  });
+}
+
+function useDashboardData(): { state: LoadState; data: DashboardData | null; error?: string } {
+  const [state, setState] = useState<LoadState>('idle');
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState<string>();
 
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        setLoading(true);
-        setError(null);
-        const sursaud = await fetchSurSaUDRecords();
-        if (cancelled) return;
-        const weekly = aggregateWeekly(sursaud.records);
-        setData({ records: sursaud.records, weekly, meta: [sursaud.meta] });
-        setLastUpdated(sursaud.lastDate ?? null);
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof Error ? err.message : 'Erreur inattendue');
-          setData({ records: [], weekly: [], meta: [] });
-          setRecommendations([]);
+    const controller = new AbortController();
+    setState('loading');
+    fetch('/data/dashboard.json', { signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`Impossible de charger les donnees (${response.status})`);
         }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
+        return response.json() as Promise<DashboardData>;
+      })
+      .then((payload) => {
+        setData(payload);
+        setState('ready');
+      })
+      .catch((err: Error) => {
+        if (controller.signal.aborted) return;
+        setError(err.message);
+        setState('error');
+      });
+    return () => controller.abort();
   }, []);
 
-  function trainAndForecast(currentDept: string, horizon = pred.horizon): PredictionResult {
-    const rows = data.weekly.filter((row) => row.dept === currentDept);
-    if (rows.length < 8) {
-      return { results: [], coefs: [] };
-    }
+  return { state, data, error };
+}
 
-    const dataset = buildFeatures(rows, 'vaccines_distributed', [1, 2, 3]);
-    if (!dataset.length) {
-      return { results: [], coefs: [] };
-    }
+export default function VaccinationDashboard(): ReactElement {
+  const { state, data, error } = useDashboardData();
 
-    const X = dataset.map((row) => row.X);
-    const y = dataset.map((row) => row.y);
-    const beta = ridgeRegression({ X, y, alpha: 1e-1 });
+  const franceSnapshot = useMemo(
+    () => data?.snapshot.find((entry) => entry.location === 'France') ?? null,
+    [data],
+  );
 
-    const sorted = [...rows].sort((a, b) => (a.week > b.week ? 1 : -1));
-    const forecasts: Prediction[] = [];
-    const history = [...sorted];
-    const lags = [1, 2, 3];
-    let last = sorted[sorted.length - 1];
+  const coverageLeaderboard = useMemo(() => {
+    if (!data) return [];
+    return [...data.snapshot].sort((a, b) => b.fully_vaccinated_pct - a.fully_vaccinated_pct);
+  }, [data]);
 
-    for (let step = 1; step <= horizon; step += 1) {
-      const getLag = (column: keyof WeeklyRecord, lag: number) => {
-        const source = history[history.length - lag];
-        const value = source?.[column];
-        return typeof value === 'number' ? value : 0;
-      };
+  const boosterLag = useMemo(() => {
+    if (!data) return [];
+    return [...data.snapshot]
+      .sort((a, b) => b.booster_gap_to_80pct - a.booster_gap_to_80pct)
+      .slice(0, 3);
+  }, [data]);
 
-      const featureRow: number[] = [1];
-      featureRow.push(
-        typeof last.ias === 'number' ? last.ias : getLag('ias', 1),
-        typeof last.coverage === 'number' ? last.coverage : getLag('coverage', 1),
-        typeof last.sos === 'number' ? last.sos : getLag('sos', 1),
-        typeof last.er === 'number' ? last.er : getLag('er', 1),
-      );
+  const weeklyLines = useMemo(() => {
+    if (!data) return [];
+    const combined = [...data.france.weekly, ...data.eu_peers_weekly];
+    return pivotWeeklySeries(combined);
+  }, [data]);
 
-      for (const lag of lags) featureRow.push(getLag('vaccines_distributed', lag));
-      for (const lag of lags) featureRow.push(getLag('ias', lag));
+  const weeklyLocations = useMemo(() => {
+    if (!data) return [];
+    const combined = [...data.france.weekly, ...data.eu_peers_weekly];
+    return groupWeeklySeries(combined);
+  }, [data]);
 
-      const predicted = predict({ X: [featureRow], beta })[0] ?? 0;
-      const safeForecast = Number.isFinite(predicted) ? Math.max(0, predicted) : 0;
+  const franceFourWeekTotal = useMemo(() => {
+    if (!data) return 0;
+    return data.france.forecast.predictions.reduce(
+      (sum, item) => sum + item.forecast_weekly_vaccinations,
+      0,
+    );
+  }, [data]);
 
-      forecasts.push({ week_ahead: step, forecast: safeForecast });
+  const lowestAgeGroup = useMemo(() => {
+    if (!data) return null;
+    return data.france.age_profile.reduce((acc, current) => {
+      if (!acc) return current;
+      return current.fully_vaccinated_pct < acc.fully_vaccinated_pct ? current : acc;
+    }, data.france.age_profile[0]);
+  }, [data]);
 
-      const next: WeeklyRecord = {
-        ...last,
-        vaccines_distributed: safeForecast,
-        week: `${last.week}-F${step}`,
-      };
-      history.push(next);
-      last = next;
-    }
+  const insights = useMemo(() => {
+    if (!data || !franceSnapshot || coverageLeaderboard.length === 0) return [];
+    const leader = coverageLeaderboard[0];
+    const slowest = coverageLeaderboard[coverageLeaderboard.length - 1];
 
-    return { results: forecasts, coefs: beta };
-  }
+    return [
+      `France a gagne ${franceSnapshot.pct_point_gain_28d.toFixed(1).replace('.', ',')} pts de couverture complete en 28 jours, soit ${
+        franceSnapshot.pct_point_gain_28d >= leader.pct_point_gain_28d ? 'une dynamique superieure'
+        : 'une dynamique inferieure'
+      } a celle de ${leader.location}.`,
+      `${slowest.location} reste a ${formatPercent(slowest.fully_vaccinated_pct)} de couverture complete, soit ${slowest.full_gap_to_90pct.toFixed(1).replace('.', ',')} pts sous l'objectif de 90 %.`,
+      `Les rappels progressent de ${franceSnapshot.booster_gain_28d.toFixed(1).replace('.', ',')} pts en France mais l'ecart a la cible 80 % reste de ${franceSnapshot.booster_gap_to_80pct.toFixed(1).replace('.', ',')} pts.`,
+    ];
+  }, [coverageLeaderboard, data, franceSnapshot]);
 
-  function buildRecommendations() {
-    const departments = Array.from(new Set(data.weekly.map((row) => row.dept))).sort();
-    const bufferValue = Number.isFinite(stockBuffer) ? stockBuffer : 0;
-    const recs: Recommendation[] = [];
+  const actions = useMemo(() => {
+    if (!data || !franceSnapshot || !lowestAgeGroup) return [];
+    const highestGap = boosterLag[0];
+    return [
+      {
+        title: 'Cibler les 25-49 ans',
+        description: `Deployer des operations terrain la ou la couverture complete est la plus basse (${formatPercent(
+          lowestAgeGroup.fully_vaccinated_pct,
+        )}).`,
+      },
+      {
+        title: 'Accelerer les rappels seniors',
+        description: `Prioriser les departements avec un forfait booster < 80 %, en commencant par ${highestGap.location}.`,
+      },
+      {
+        title: 'Diversifier les approvisionnements',
+        description:
+          'Securiser des volumes additionnels pour limiter la dependance au fabricant dominant (>50 % des doses).',
+      },
+    ];
+  }, [boosterLag, franceSnapshot, lowestAgeGroup, data]);
 
-    for (const department of departments) {
-      const { results } = trainAndForecast(department, 1);
-      if (!results.length) continue;
-      const next = results[0].forecast;
-      const recentActs =
-        data.weekly
-          .filter((row) => row.dept === department)
-          .slice(-4)
-          .reduce((acc, row) => acc + (typeof row.acts_pharmacy === 'number' ? row.acts_pharmacy : 0), 0) / 4;
-      if (next > recentActs + bufferValue) {
-        recs.push({ dept: department, need_next_week: Math.round(next - recentActs), action: ACTION_LABEL });
-      }
-    }
+  const franceManufacturerMix = useMemo(() => data?.france.manufacturer_mix ?? [], [data]);
 
-    recs.sort((a, b) => b.need_next_week - a.need_next_week);
-    setRecommendations(recs);
-  }
+  const manufacturerPieData = useMemo(
+    () =>
+      franceManufacturerMix.map((entry) => ({
+        name: entry.vaccine,
+        value: entry.share_pct,
+        raw: entry,
+      })),
+    [franceManufacturerMix],
+  );
 
-  useEffect(() => {
-    if (!data.weekly.length) {
-      setRecommendations([]);
-      return;
-    }
-    buildRecommendations();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.weekly, stockBuffer]);
-
-  const viewData = useMemo(() => {
-    return data.weekly
-      .filter((row) => row.dept === dept)
-      .sort((a, b) => (a.week > b.week ? 1 : -1))
-      .map((row) => ({
-        week: row.week,
-        IAS: row.ias ?? 0,
-        Urgences: row.er ?? 0,
-        Vaccins: row.vaccines_distributed ?? 0,
-        Couverture: row.coverage ?? 0,
-      }));
-  }, [data.weekly, dept]);
-
-  useEffect(() => {
-    if (!data.weekly.length) {
-      setPred({ horizon: pred.horizon, results: [], coefs: [] });
-      return;
-    }
-    setPred((previous) => {
-      const res = trainAndForecast(dept, previous.horizon);
-      return { ...previous, ...res };
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data.weekly, dept]);
-
-  const deptOptions = useMemo(() => Array.from(new Set(data.weekly.map((row) => row.dept))).sort(), [data.weekly]);
-  if (loading) {
+  if (state === 'loading' || state === 'idle') {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-white text-slate-700">
-        <div className="animate-pulse text-center">
-          <div className="text-sm uppercase tracking-wide text-slate-500">Chargement des donnees automatiques...</div>
-          <div className="mt-2 text-lg font-semibold">Connexion aux sources de Sante publique France</div>
+      <div className="flex min-h-screen items-center justify-center bg-slate-900 text-slate-100">
+        <div className="flex flex-col items-center gap-3">
+          <Activity className="h-8 w-8 animate-spin text-sky-400" />
+          <p>Chargement des donnees vaccins...</p>
         </div>
       </div>
     );
   }
 
-  if (error) {
+  if (state === 'error') {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-white text-center text-slate-700">
-        <div className="max-w-md space-y-4">
-          <Marianne />
-          <div className="text-lg font-semibold text-red-600">Impossible de charger les donnees</div>
-          <p className="text-sm text-slate-600">
-            {error}. Verifiez votre connexion internet ou reessayez plus tard. Les donnees proviennent directement de data.gouv.fr.
+      <div className="flex min-h-screen items-center justify-center bg-slate-900 text-slate-100">
+        <div className="w-full max-w-md rounded-lg border border-slate-700 bg-slate-800 p-6">
+          <div className="mb-4 flex items-center gap-3">
+            <AlertTriangle className="h-6 w-6 text-amber-400" />
+            <h1 className="text-lg font-semibold">Erreur de chargement</h1>
+          </div>
+          <p className="text-sm text-slate-300">
+            {error ?? 'Impossible de recuperer les donnees de vaccination. Verifiez la generation des jeux de donnees.'}
           </p>
-          <Button onClick={() => window.location.reload()}>Reessayer</Button>
         </div>
+      </div>
+    );
+  }
+
+  if (!data || !franceSnapshot) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-900 text-slate-100">
+        <p>Aucune donnee disponible.</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-white text-[15px] text-slate-900">
-      <header className="sticky top-0 z-10 border-b bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3">
-          <Marianne />
-          <nav className="hidden gap-6 text-sm md:flex">
-            <a className="hover:underline" href="#summary">
-              Situation
+    <div className="min-h-screen bg-slate-950 text-slate-100">
+      <header className="border-b border-slate-800 bg-slate-950/80 backdrop-blur">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-6 py-10 md:flex-row md:items-center md:justify-between">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight text-sky-100">
+              Vaccination Tracker - France &amp; pairs europeens
+            </h1>
+            <p className="mt-2 max-w-2xl text-sm text-slate-300">
+              Synthese operationnelle des campagnes vaccinales a partir des jeux de donnees Open Data (Our World in Data).
+              Donnees rafraichies le {formatDate(data.generated_at)}.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <a className={downloadLinkClass} href="/data/dashboard.json" download>
+              <Download className="h-4 w-4" />
+              Export JSON
             </a>
-            <a className="hover:underline" href="#viz">
-              Visualisations
+            <a className={downloadLinkClass} href="/data/country_snapshot.csv" download>
+              <BarChart3 className="h-4 w-4" />
+              Export CSV
             </a>
-            <a className="hover:underline" href="#model">
-              Modele
-            </a>
-            <a className="hover:underline" href="#actions">
-              Actions
-            </a>
-          </nav>
+          </div>
         </div>
       </header>
 
-      <section className="bg-[var(--blue,#000091)] text-white">
-        <div className="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-10 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h1 className="mb-3 text-3xl font-bold">Tableau de bord -- Vaccination Grippe</h1>
-            <p className="max-w-2xl text-sm opacity-90">
-              Les flux SurSaUD (urgences et SOS Medecins) sont telecharges automatiquement depuis data.gouv.fr, harmonises
-              par departement et utilises pour generer des indicateurs d'activite et des previsions de besoins vaccinal.
-            </p>
-            {lastUpdated && <p className="mt-2 text-xs opacity-75">Derniere date disponible : {lastUpdated}</p>}
-          </div>
-          <div className="flex gap-2">
-            <a
-              href="#model"
-              className="inline-flex items-center justify-center whitespace-nowrap rounded-md bg-white px-4 py-2 text-sm font-semibold text-[var(--blue,#000091)] transition-colors hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
-            >
-              Lancer la prediction
-            </a>
-            <a
-              href="#actions"
-              className="inline-flex items-center justify-center whitespace-nowrap rounded-md bg-white px-4 py-2 text-sm font-semibold text-[var(--blue,#000091)] transition-colors hover:bg-white/90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white/60"
-            >
-              Voir les actions
-            </a>
-          </div>
-        </div>
-      </section>
+      <main className="mx-auto max-w-7xl space-y-10 px-6 py-10">
+        <section>
+          <div className="grid gap-4 md:grid-cols-4">
+            <Card className="bg-slate-900/60">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-sm text-slate-400">
+                  Couverture complete (FR)
+                  <Sparkles className="h-4 w-4 text-sky-400" />
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-3xl font-semibold text-sky-200">
+                  {formatPercent(franceSnapshot.fully_vaccinated_pct)}
+                </p>
+                <p className="mt-2 text-xs text-slate-400">
+                  +{franceSnapshot.pct_point_gain_28d.toFixed(1).replace('.', ',')} pts sur 28 jours
+                </p>
+              </CardContent>
+            </Card>
 
-      <main className="mx-auto max-w-7xl px-4 py-8">
-        <section id="summary" className="mb-10 grid gap-6 md:grid-cols-2">
-          <Card className="border-blue-100">
+            <Card className="bg-slate-900/60">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-sm text-slate-400">
+                  Rappels (FR)
+                  <TrendingUp className="h-4 w-4 text-emerald-400" />
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-3xl font-semibold text-emerald-300">
+                  {formatPercent(franceSnapshot.boosters_pct)}
+                </p>
+                <p className="mt-2 text-xs text-slate-400">
+                  Ecart a 80&nbsp;% : {franceSnapshot.booster_gap_to_80pct.toFixed(1).replace('.', ',')} pts
+                </p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-slate-900/60">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-sm text-slate-400">
+                  Projection 4 semaines
+                  <LineChartIcon className="h-4 w-4 text-amber-400" />
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-3xl font-semibold text-amber-300">
+                  {formatInteger(franceFourWeekTotal)}
+                </p>
+                <p className="mt-2 text-xs text-slate-400">Doses hebdo projetees ( S+1 a S+4)</p>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-slate-900/60">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-sm text-slate-400">
+                  Leader couverture
+                  <ShieldCheck className="h-4 w-4 text-violet-400" />
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-lg font-medium text-violet-200">
+                  {coverageLeaderboard[0]?.location ?? 'n/a'}
+                </p>
+                <p className="text-3xl font-semibold text-violet-200">
+                  {formatPercent(coverageLeaderboard[0]?.fully_vaccinated_pct ?? 0)}
+                </p>
+              </CardContent>
+            </Card>
+          </div>
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-3">
+          <Card className="lg:col-span-2 bg-slate-900/60">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Activity className="h-4 w-4" />
-                Donnees harmonisees
+              <CardTitle className="flex items-center gap-2 text-slate-200">
+                <LineChartIcon className="h-5 w-5 text-sky-400" />
+                Doses hebdomadaires administrees
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="h-[360px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <ReLineChart data={weeklyLines}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
+                  <XAxis
+                    dataKey="date"
+                    tickFormatter={(value) => new Date(value).toLocaleDateString('fr-FR', { month: 'short' })}
+                    stroke="#94a3b8"
+                  />
+                  <YAxis tickFormatter={(value) => formatInteger(value)} stroke="#94a3b8" />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#e2e8f0' }}
+                    labelFormatter={(value) => formatDate(value)}
+                    formatter={(value: number, name: string) => [formatInteger(value), name]}
+                  />
+                  <Legend />
+                  {weeklyLocations.map((location, index) => (
+                    <Line
+                      key={location}
+                      type="monotone"
+                      dataKey={location}
+                      stroke={palette[index % palette.length]}
+                      strokeWidth={location === 'France' ? 3 : 2}
+                      dot={false}
+                    />
+                  ))}
+                </ReLineChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+
+          <Card className="bg-slate-900/60">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-slate-200">
+                <BarChart3 className="h-5 w-5 text-sky-400" />
+                Couverture par age (France)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="h-[360px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <ReBarChart data={data.france.age_profile}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#1f2937" />
+                  <XAxis dataKey="age_group" stroke="#94a3b8" />
+                  <YAxis stroke="#94a3b8" />
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#e2e8f0' }}
+                    formatter={(value: number) => formatPercent(value)}
+                  />
+                  <Bar dataKey="fully_vaccinated_pct" fill="#38bdf8" radius={[4, 4, 0, 0]} />
+                </ReBarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-3">
+          <Card className="bg-slate-900/60">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-slate-200">
+                <Activity className="h-5 w-5 text-emerald-400" />
+                Mix fabricants (France)
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="h-[320px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={manufacturerPieData} dataKey="value" nameKey="name" innerRadius={70} outerRadius={110} paddingAngle={3}>
+                    {manufacturerPieData.map((entry, index) => (
+                      <Cell key={entry.name} fill={piePalette[index % piePalette.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{ backgroundColor: '#0f172a', borderColor: '#1e293b', color: '#e2e8f0' }}
+                    formatter={(value: number, name: string) => [`${value.toFixed(1)} %`, name]}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+              <p className="mt-4 text-xs text-slate-400">
+                Derniere mise a jour : {formatDate(manufacturerPieData[0]?.raw.date ?? data.generated_at)}
+              </p>
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-2 bg-slate-900/60">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-slate-200">
+                <TrendingUp className="h-5 w-5 text-amber-400" />
+                Previsions hebdomadaires (France)
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4 md:grid-cols-2">
                 <div>
-                  <div className="text-3xl font-bold">{data.records.length.toLocaleString('fr-FR')}</div>
-                  <div className="text-xs text-slate-600">enregistrements journaliers SurSaUD</div>
+                  <h3 className="text-sm font-semibold text-slate-300">Projection S+1 a S+4</h3>
+                  <ul className="mt-3 space-y-2 text-sm text-slate-200">
+                    {data.france.forecast.predictions.map((prediction) => (
+                      <li
+                        key={prediction.week_ahead}
+                        className="flex items-center justify-between rounded border border-slate-800 bg-slate-900/40 px-3 py-2"
+                      >
+                        <span className="font-semibold text-slate-300">
+                          S+{prediction.week_ahead} ({formatDate(prediction.week_start)})
+                        </span>
+                        <span className="font-mono text-emerald-300">
+                          {formatInteger(prediction.forecast_weekly_vaccinations)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
                 <div>
-                  <div className="text-3xl font-bold">{data.weekly.length.toLocaleString('fr-FR')}</div>
-                  <div className="text-xs text-slate-600">semaines x departement</div>
-                </div>
-                <div>
-                  <div className="text-3xl font-bold">{deptOptions.length}</div>
-                  <div className="text-xs text-slate-600">departements couverts</div>
-                </div>
-                <div>
-                  <div className="text-3xl font-bold">{data.meta.length}</div>
-                  <div className="text-xs text-slate-600">source(s) connectee(s)</div>
+                  <h3 className="text-sm font-semibold text-slate-300">Modele</h3>
+                  <div className="mt-3 space-y-2 text-xs text-slate-400">
+                    <p>
+                      R2 : {data.france.forecast.model_metadata.r2_score.toFixed(3)} (regression lineaire sur{' '}
+                      {data.france.forecast.model_metadata.training_weeks} semaines)
+                    </p>
+                    <p>Coef directeur : {data.france.forecast.model_metadata.coef.toFixed(2)}</p>
+                    <p>
+                      Hypothese : tendance lineaire sur les campagnes recentes, sans rupture de politique vaccinale.
+                    </p>
+                  </div>
                 </div>
               </div>
-              <ul className="mt-4 space-y-1 text-xs text-blue-900">
-                {data.meta.map((source) => (
-                  <li key={source.id}>
-                    <a className="text-blue-700 underline" href={source.url} target="_blank" rel="noreferrer">
-                      {source.label}
-                    </a>
-                    {source.refreshedAt && <span className="ml-1">(maj : {source.refreshedAt})</span>}
+            </CardContent>
+          </Card>
+        </section>
+
+        <section className="grid gap-6 lg:grid-cols-2">
+          <Card className="bg-slate-900/60">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-slate-200">
+                <Sparkles className="h-5 w-5 text-sky-400" />
+                Insights cles
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ul className="space-y-3 text-sm text-slate-200">
+                {insights.map((item, index) => (
+                  <li key={index} className="rounded border border-slate-800 bg-slate-900/40 p-3">
+                    {item}
                   </li>
                 ))}
               </ul>
             </CardContent>
           </Card>
 
-          <Card className="border-blue-100">
+          <Card className="bg-slate-900/60">
             <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4" />
-                Parametres de suivi
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div>
-                <Label>Departement</Label>
-                <select
-                  value={dept}
-                  onChange={(event) => setDept(event.target.value)}
-                  className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue,#000091)]"
-                >
-                  <option value="" disabled>
-                    Choisir
-                  </option>
-                  {deptOptions.map((value) => (
-                    <option key={value} value={value}>
-                      {value}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <Label>Stock tampon (doses)</Label>
-                <Input
-                  type="number"
-                  value={stockBuffer}
-                  onChange={(event) => setStockBuffer(Number(event.target.value) || 0)}
-                />
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => downloadCSV(data.weekly.map((row) => ({ ...row })), 'weekly_aggregated.csv')}
-              >
-                <Download className="mr-2 h-4 w-4" />
-                Exporter weekly.csv
-              </Button>
-            </CardContent>
-          </Card>
-        </section>
-
-        <section id="viz" className="mb-10 grid gap-6 md:grid-cols-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <LineChart className="h-4 w-4" />
-                IAS vs urgences ({dept})
-              </CardTitle>
-            </CardHeader>
-            <CardContent style={{ height: 320 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <RLineChart data={viewData} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="week" tick={{ fontSize: 10 }} />
-                  <YAxis yAxisId="left" />
-                  <YAxis yAxisId="right" orientation="right" />
-                  <Tooltip />
-                  <Legend />
-                  <Line yAxisId="left" type="monotone" dataKey="IAS" stroke={colors.blue} dot={false} />
-                  <Line yAxisId="right" type="monotone" dataKey="Urgences" stroke={colors.red} dot={false} />
-                </RLineChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <BarChart3 className="h-4 w-4" />
-                Projection vaccins distribues ({dept})
-              </CardTitle>
-            </CardHeader>
-            <CardContent style={{ height: 320 }}>
-              <ResponsiveContainer width="100%" height="100%">
-                <RBarChart data={viewData}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="week" tick={{ fontSize: 10 }} />
-                  <YAxis />
-                  <Tooltip />
-                  <Legend />
-                  <Bar dataKey="Vaccins" fill={colors.blue} />
-                </RBarChart>
-              </ResponsiveContainer>
-            </CardContent>
-          </Card>
-        </section>
-
-        <section id="model" className="mb-10">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Cpu className="h-4 w-4" />
-                Modele predictif (ridge regression)
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
-              <div className="grid items-end gap-4 md:grid-cols-3">
-                <div>
-                  <Label>Departement</Label>
-                  <select
-                    value={dept}
-                    onChange={(event) => setDept(event.target.value)}
-                    className="mt-1 w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--blue,#000091)]"
-                  >
-                    <option value="" disabled>
-                      Choisir
-                    </option>
-                    {deptOptions.map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <Label>Horizon (semaines)</Label>
-                  <Input
-                    type="number"
-                    min={1}
-                    max={12}
-                    value={pred.horizon}
-                    onChange={(event) =>
-                      setPred((previous) => ({
-                        ...previous,
-                        horizon: Math.min(12, Math.max(1, Number(event.target.value) || 1)),
-                      }))
-                    }
-                  />
-                </div>
-                <Button
-                  onClick={() =>
-                    setPred((previous) => {
-                      const result = trainAndForecast(dept, previous.horizon);
-                      return { ...previous, ...result };
-                    })
-                  }
-                >
-                  Relancer le modele
-                </Button>
-              </div>
-
-              <div className="grid gap-6 md:grid-cols-2">
-                <Card className="border border-dashed">
-                  <CardHeader>
-                    <CardTitle>Previsions (doses estimees)</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <ul className="space-y-1 text-sm">
-                      {pred.results.map((row) => (
-                        <li key={row.week_ahead} className="flex items-center justify-between border-b py-1">
-                          <span>S+{row.week_ahead}</span>
-                          <span className="font-mono">{Math.round(row.forecast).toLocaleString('fr-FR')}</span>
-                        </li>
-                      ))}
-                      {!pred.results.length && (
-                        <div className="text-xs text-slate-500">Pas assez d'historique pour ce departement.</div>
-                      )}
-                    </ul>
-                  </CardContent>
-                </Card>
-
-                <Card className="border border-dashed">
-                  <CardHeader>
-                    <CardTitle>Coefficients</CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    {pred.coefs.length ? (
-                      <div className="grid grid-cols-4 gap-2 text-xs">
-                        {pred.coefs.map((coef, index) => (
-                          <div key={index} className="rounded border bg-slate-50 p-2 text-center font-mono">
-                            {coef.toFixed(3)}
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="text-xs text-slate-500">Les coefficients apparaitront apres entrainement.</div>
-                    )}
-                  </CardContent>
-                </Card>
-              </div>
-            </CardContent>
-          </Card>
-        </section>
-
-        <section id="actions" className="mb-14">
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4" />
-                Recommandations S+1
+              <CardTitle className="flex items-center gap-2 text-slate-200">
+                <AlertTriangle className="h-5 w-5 text-amber-400" />
+                Recommandations actionnables
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="mb-3 flex flex-wrap items-end gap-3">
-                <div className="w-48">
-                  <Label>Stock tampon (doses)</Label>
-                  <Input
-                    type="number"
-                    value={stockBuffer}
-                    onChange={(event) => setStockBuffer(Number(event.target.value) || 0)}
-                  />
-                </div>
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    downloadCSV(
-                      recommendations.map((item) => ({
-                        departement: item.dept,
-                        besoin_S_plus_1: item.need_next_week,
-                        action: item.action,
-                      })),
-                      'recommandations.csv',
-                    )
-                  }
-                >
-                  <Download className="mr-2 h-4 w-4" />
-                  Exporter CSV
-                </Button>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="bg-slate-50 text-left text-xs uppercase text-slate-600">
-                      <th className="p-2">Departement</th>
-                      <th className="p-2">Besoin S+1 (approx)</th>
-                      <th className="p-2">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recommendations.map((row) => (
-                      <tr key={row.dept} className="border-b">
-                        <td className="p-2 font-mono">{row.dept}</td>
-                        <td className="p-2">{row.need_next_week.toLocaleString('fr-FR')}</td>
-                        <td className="p-2">{row.action}</td>
-                      </tr>
-                    ))}
-                    {!recommendations.length && (
-                      <tr>
-                        <td className="p-2 text-slate-500" colSpan={3}>
-                          Aucun departement n'est au-dessus de la projection + tampon.
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="space-y-3 text-sm text-slate-200">
+                {actions.map((action) => (
+                  <li key={action.title} className="rounded border border-slate-800 bg-slate-900/40 p-3">
+                    <p className="font-semibold text-slate-100">{action.title}</p>
+                    <p className="mt-1 text-slate-300">{action.description}</p>
+                  </li>
+                ))}
+              </ul>
+            </CardContent>
+          </Card>
+        </section>
+
+        <section>
+          <Card className="bg-slate-900/60">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2 text-slate-200">
+                <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                Gouvernance, ethique et conformite
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2 text-sm text-slate-300">
+              <p>
+                Les donnees proviennent de sources publiques agregees (Our World in Data). Aucune donnee personnelle ou
+                nominative n&apos;est traitee. Les exports CSV/JSON sont mis a disposition sous licence ouverte pour faciliter
+                les revues et controles metiers.
+              </p>
+              <p>
+                Les projections reposent sur un modele simple de tendance lineaire. L&apos;incertitude augmente en cas de
+                changement de politique vaccinale ou d&apos;arrivee d&apos;un nouveau variant. Les decideurs doivent confronter ces
+                estimations aux signaux de terrain (ruptures logistiques, communication locale).
+              </p>
+              <p>
+                Conformite RGPD : les donnees agregees ne permettent pas d&apos;identifier un individu. Les recommandations
+                operationnelles doivent neanmoins etre combinees a des dispositifs d&apos;information transparents pour les
+                citoyens. Toute utilisation doit respecter les principes d&apos;equite d&apos;acces aux vaccins.
+              </p>
             </CardContent>
           </Card>
         </section>
       </main>
 
-      <footer className="border-t py-6 text-xs text-slate-500">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-3 md:flex-row">
-          <div>
-            © Republique Francaise -- demonstrateur pedagogique. Telechargement automatique depuis data.gouv.fr, traitement local uniquement.
-          </div>
-          <div className="flex gap-4">
-            <a className="underline" href="#summary">
-              Situation
+      <footer className="border-t border-slate-800 bg-slate-950/80">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-xs text-slate-400 md:flex-row md:items-center md:justify-between">
+          <span>Dashboard genere a partir des scripts `scripts/prepare_datasets.py` &amp; notebook `notebooks/vaccination_analysis.ipynb`.</span>
+          <div className="flex flex-wrap gap-3">
+            <a className="underline decoration-slate-600 hover:text-slate-200" href="/data/dashboard.json">
+              Donnees sources
             </a>
-            <a className="underline" href="#model">
-              Modele
-            </a>
-            <a className="underline" href="#actions">
-              Actions
+            <a className="underline decoration-slate-600 hover:text-slate-200" href="/data/country_snapshot.csv">
+              Snapshot pays
             </a>
           </div>
         </div>

@@ -1,0 +1,18 @@
+{
+  "model_name": "French Weekly Vaccinations Linear Trend",
+  "algorithm": "LinearRegression",
+  "training_weeks": 26,
+  "training_window_end": "2023-07-10",
+  "features": [
+    "week_index"
+  ],
+  "target": "weekly_administered_doses",
+  "performance": {
+    "r2_score": 0.533637183845842
+  },
+  "limitations": [
+    "Assumes linear trend; does not capture seasonality or abrupt policy shifts.",
+    "Sensitive to missing weeks in historical data.",
+    "Forecasts are floored to the minimum of the last four observed weeks to prevent negative doses."
+  ]
+}
