@@ -99,7 +99,7 @@ const REMOTE_SOURCES: SourceMeta[] = [
   {
     id: 'sursaud',
     label: 'Sante publique France — SurSaUD (Urgences et SOS Medecins)',
-    url: 'https://www.data.gouv.fr/fr/datasets/r/eceb9fb4-3ebc-4da3-828d-f5939712600a',
+    url: '/dg/fr/datasets/r/eceb9fb4-3ebc-4da3-828d-f5939712600a',
   },
 ];
 
